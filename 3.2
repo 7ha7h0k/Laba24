@@ -1,0 +1,56 @@
+private void SavePdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ticket == null) return;
+
+        string templatePath = Path.Combine(AppContext.BaseDirectory, "TicketTemplate.docx");
+        if (!File.Exists(templatePath))
+        {
+            MessageBox.Show("Файл шаблона TicketTemplate.docx не найден рядом с программой.");
+            return;
+        }
+
+        var dlg = new SaveFileDialog
+        {
+            Filter = "PDF (*.pdf)|*.pdf",
+            FileName = $"Ticket_{_ticket.Id}.pdf"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        Word.Application? app = null;
+        Word.Document? doc = null;
+        try
+        {
+            app = new Word.Application { Visible = false };
+            doc = app.Documents.Open(templatePath, ReadOnly: true);
+
+            var s = _ticket.Session;
+            Replace(doc, "{TicketId}", _ticket.Id.ToString());
+            Replace(doc, "{Film}", s.Film.Name);
+            Replace(doc, "{Start}", FormatStart(s.StartDateTime));
+            Replace(doc, "{Cinema}", s.Hall.Cinema);
+            Replace(doc, "{Hall}", s.Hall.HallNumber.ToString());
+            Replace(doc, "{Row}", _ticket.Row.ToString());
+            Replace(doc, "{Seat}", _ticket.Seat.ToString());
+
+            doc.ExportAsFixedFormat(dlg.FileName, Word.WdExportFormat.wdExportFormatPDF);
+            MessageBox.Show("Билет сохранён в PDF.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Ошибка при создании PDF:\n" + ex.Message);
+        }
+        finally
+        {
+            doc?.Close(Word.WdSaveOptions.wdDoNotSaveChanges);
+            app?.Quit(Word.WdSaveOptions.wdDoNotSaveChanges);
+        }
+    }
+
+    // [3.2]
+    private static void Replace(Word.Document doc, string key, string value)
+    {
+        doc.Content.Find.Execute(
+            FindText: key,
+            ReplaceWith: value,
+            Replace: Word.WdReplace.wdReplaceAll);
+    }
