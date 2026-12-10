@@ -1,0 +1,40 @@
+CREATE TABLE Import3_Ingredient
+(
+    IngredientId INT IDENTITY NOT NULL,
+    IngredientName NVARCHAR(100) NOT NULL,
+    PRIMARY KEY (IngredientId)
+);
+
+INSERT INTO Import3_Ingredient(IngredientName)
+SELECT DISTINCT TRIM(value)
+FROM Import1_PizzaIngredients
+    CROSS APPLY STRING_SPLIT(Ingredients, ',')
+WHERE TRIM(value) <> '';
+
+
+SELECT PizzaId, PizzaName, Price
+INTO Import3_Pizza
+FROM Import1_PizzaIngredients;
+
+ALTER TABLE Import3_Pizza ALTER COLUMN PizzaId INT NOT NULL;
+ALTER TABLE Import3_Pizza ADD CONSTRAINT PK_Import3_Pizza PRIMARY KEY (PizzaId);
+
+
+SELECT DISTINCT t.PizzaId, i.IngredientId
+INTO Import3_Composition
+FROM Import3_Ingredient i
+JOIN (
+    SELECT PizzaId, TRIM(value) AS Ingredient
+    FROM Import1_PizzaIngredients
+        CROSS APPLY STRING_SPLIT(Ingredients, ',')
+) AS t ON i.IngredientName = t.Ingredient;
+
+ALTER TABLE Import3_Composition ALTER COLUMN PizzaId INT NOT NULL;
+ALTER TABLE Import3_Composition ALTER COLUMN IngredientId INT NOT NULL;
+
+ALTER TABLE Import3_Composition
+    ADD CONSTRAINT PK_Import3_Composition PRIMARY KEY (PizzaId, IngredientId);
+ALTER TABLE Import3_Composition
+    ADD CONSTRAINT FK_Composition_Pizza FOREIGN KEY (PizzaId) REFERENCES Import3_Pizza(PizzaId);
+ALTER TABLE Import3_Composition
+    ADD CONSTRAINT FK_Composition_Ingredient FOREIGN KEY (IngredientId) REFERENCES Import3_Ingredient(IngredientId);
